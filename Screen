@@ -1,0 +1,159 @@
+local Library = {}
+
+-- 1. DỊCH VỤ & BIẾN CỤC BỘ
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+local CoreGui = game:GetService("CoreGui")
+local Players = game:GetService("Players")
+local Player = Players.LocalPlayer
+
+-- Config Màu Sắc (Theme Orion)
+local Theme = {
+	Background = Color3.fromRGB(25, 25, 25),
+	Header = Color3.fromRGB(30, 30, 30),
+	Accent = Color3.fromRGB(60, 150, 255), -- Màu xanh đặc trưng
+	Text = Color3.fromRGB(240, 240, 240)
+}
+
+-- 2. HÀM TIỆN ÍCH (UTILITIES)
+-- Hàm bo tròn góc
+local function AddCorner(instance, radius)
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, radius)
+	corner.Parent = instance
+	return corner
+end
+
+-- Hàm làm GUI kéo thả được (Drag)
+local function MakeDraggable(topbarObject, object)
+	local dragging, dragInput, dragStart, startPos
+	
+	topbarObject.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 then
+			dragging = true
+			dragStart = input.Position
+			startPos = object.Position
+		end
+	end)
+	
+	topbarObject.InputChanged:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseMovement then
+			dragInput = input
+		end
+	end)
+	
+	UserInputService.InputChanged:Connect(function(input)
+		if input == dragInput and dragging then
+			local delta = input.Position - dragStart
+			object.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+		end
+	end)
+	
+	UserInputService.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 then dragging = false end
+	end)
+end
+
+-- 3. HÀM CHÍNH: TẠO CỬA SỔ
+function Library:CreateWindow(Config)
+	local Window = {}
+	
+	-- Tạo ScreenGui
+	local GUI = Instance.new("ScreenGui")
+	GUI.Name = Config.Name or "MyLibrary"
+	GUI.ResetOnSpawn = false
+	
+	-- Chống lỗi khi test trong Studio vs Exploit
+	if run_secure_function then -- Kiểm tra môi trường Exploit
+		GUI.Parent = CoreGui
+	else
+		GUI.Parent = Player:WaitForChild("PlayerGui")
+	end
+	
+	-- Khung chính
+	local MainFrame = Instance.new("Frame")
+	MainFrame.Name = "MainFrame"
+	MainFrame.Size = UDim2.new(0, 550, 0, 400)
+	MainFrame.Position = UDim2.new(0.5, -275, 0.5, -200)
+	MainFrame.BackgroundColor3 = Theme.Background
+	MainFrame.BorderSizePixel = 0
+	MainFrame.Parent = GUI
+	AddCorner(MainFrame, 6)
+	
+	-- Thanh tiêu đề (Header)
+	local Header = Instance.new("Frame")
+	Header.Name = "Header"
+	Header.Size = UDim2.new(1, 0, 0, 40)
+	Header.BackgroundColor3 = Theme.Header
+	Header.BorderSizePixel = 0
+	Header.Parent = MainFrame
+	AddCorner(Header, 6)
+	
+	-- Sửa lỗi góc dưới của Header bị bo tròn
+	local HeaderCover = Instance.new("Frame")
+	HeaderCover.Size = UDim2.new(1, 0, 0, 10)
+	HeaderCover.Position = UDim2.new(0, 0, 1, -10)
+	HeaderCover.BackgroundColor3 = Theme.Header
+	HeaderCover.BorderSizePixel = 0
+	HeaderCover.Parent = Header
+
+	-- Tiêu đề Text
+	local Title = Instance.new("TextLabel")
+	Title.Text = Config.Name or "UI Library"
+	Title.Font = Enum.Font.GothamBold
+	Title.TextSize = 17
+	Title.TextColor3 = Theme.Text
+	Title.BackgroundTransparency = 1
+	Title.Size = UDim2.new(1, -20, 1, 0)
+	Title.Position = UDim2.new(0, 10, 0, 0)
+	Title.TextXAlignment = Enum.TextXAlignment.Left
+	Title.Parent = Header
+
+	-- Container chứa nội dung (Nơi các Tab sẽ hiện thị)
+	local Container = Instance.new("Frame")
+	Container.Name = "Container"
+	Container.Size = UDim2.new(1, -20, 1, -50)
+	Container.Position = UDim2.new(0, 10, 0, 45)
+	Container.BackgroundTransparency = 1
+	Container.Parent = MainFrame
+	
+	-- Kích hoạt kéo thả
+	MakeDraggable(Header, MainFrame)
+
+	-- 4. LOGIC TẠO TAB
+	function Window:CreateTab(TabName)
+		local Tab = {}
+		
+		-- Tab Frame (Chứa các nút bấm)
+		local TabFrame = Instance.new("ScrollingFrame")
+		TabFrame.Name = TabName .. "Tab"
+		TabFrame.Parent = Container
+		TabFrame.Size = UDim2.new(1, 0, 1, 0)
+		TabFrame.BackgroundTransparency = 1
+		TabFrame.BorderSizePixel = 0
+		TabFrame.ScrollBarThickness = 4
+		
+		-- Layout tự động sắp xếp
+		local UIList = Instance.new("UIListLayout")
+		UIList.Padding = UDim.new(0, 5)
+		UIList.SortOrder = Enum.SortOrder.LayoutOrder
+		UIList.Parent = TabFrame
+		
+		-- Cập nhật CanvasSize để cuộn được
+		UIList:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+			TabFrame.CanvasSize = UDim2.new(0, 0, 0, UIList.AbsoluteContentSize.Y + 10)
+		end)
+
+		-- Placeholder để thêm Elements sau này (Bước 2)
+		function Tab:AddButton(ButtonConfig)
+			-- Logic Button sẽ nằm ở đây
+			print("Đã tạo nút: " .. ButtonConfig.Name)
+		end
+
+		return Tab
+	end
+
+	return Window
+end
+
+return Library
